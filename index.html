@@ -1,0 +1,832 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="theme-color" content="#1A0F0A">
+<title>🎵 소리 악보 메이커</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Gaegu:wght@400;700&family=Noto+Sans+KR:wght@300;400;600&display=swap" rel="stylesheet">
+<style>
+:root {
+  --bg: #1A0F0A;
+  --surface: #261509;
+  --surface2: #321C0E;
+  --border: #4A2E18;
+  --accent: #FF8C42;
+  --accent2: #FFB347;
+  --green: #7BC67E;
+  --text: #F5E6D3;
+  --text2: #A0856A;
+  --note-shadow: rgba(255,140,66,0.4);
+}
+
+* { box-sizing: border-box; margin: 0; padding: 0; -webkit-tap-highlight-color: transparent; }
+
+html, body {
+  height: 100%;
+  background: var(--bg);
+  color: var(--text);
+  font-family: 'Noto Sans KR', sans-serif;
+  overscroll-behavior: none;
+}
+
+/* ── Layout shells ── */
+.app {
+  display: flex;
+  flex-direction: column;
+  height: 100dvh;
+  max-width: 480px;
+  margin: 0 auto;
+  position: relative;
+}
+
+/* ── Header ── */
+.header {
+  padding: 14px 20px 10px;
+  background: linear-gradient(180deg, #1A0F0A 0%, rgba(26,15,10,0) 100%);
+  flex-shrink: 0;
+  text-align: center;
+}
+.header h1 {
+  font-family: 'Gaegu', cursive;
+  font-size: 1.7rem;
+  font-weight: 700;
+  letter-spacing: -0.5px;
+  background: linear-gradient(135deg, var(--accent2), var(--accent));
+  -webkit-background-clip: text;
+  -webkit-text-fill-color: transparent;
+  background-clip: text;
+}
+.header p { font-size: 0.72rem; color: var(--text2); margin-top: 2px; }
+
+/* ── Scrollable content ── */
+.scroll-area {
+  flex: 1;
+  overflow-y: auto;
+  overflow-x: hidden;
+  -webkit-overflow-scrolling: touch;
+  padding: 0 14px 100px;
+  scroll-behavior: smooth;
+}
+
+/* ── Cards ── */
+.card {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 18px;
+  padding: 16px;
+  margin-bottom: 12px;
+}
+.card-header {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 12px;
+}
+.step-badge {
+  width: 24px; height: 24px;
+  border-radius: 50%;
+  background: var(--accent);
+  color: #1A0F0A;
+  font-family: 'Gaegu', cursive;
+  font-size: 0.85rem;
+  font-weight: 700;
+  display: flex; align-items: center; justify-content: center;
+  flex-shrink: 0;
+}
+.card-title {
+  font-family: 'Gaegu', cursive;
+  font-size: 1.05rem;
+  color: var(--text);
+}
+
+/* ── Upload ── */
+.upload-zone {
+  border: 2px dashed var(--border);
+  border-radius: 14px;
+  padding: 22px 16px;
+  text-align: center;
+  cursor: pointer;
+  transition: all 0.2s;
+  background: var(--surface2);
+  active-transform: scale(0.98);
+}
+.upload-zone:active { transform: scale(0.98); border-color: var(--accent); }
+.upload-zone.has-file { border-color: var(--green); background: rgba(123,198,126,0.08); }
+.upload-icon { font-size: 2.2rem; margin-bottom: 6px; }
+.upload-hint { font-size: 0.78rem; color: var(--text2); line-height: 1.5; }
+.upload-name { font-size: 0.85rem; color: var(--green); font-weight: 600; margin-top: 6px; }
+#fileInput { display: none; }
+
+/* ── Slider row ── */
+.slider-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin-top: 12px;
+}
+.slider-label { font-size: 0.75rem; color: var(--text2); white-space: nowrap; }
+input[type=range] {
+  flex: 1;
+  accent-color: var(--accent);
+  height: 4px;
+  cursor: pointer;
+}
+.slider-val {
+  font-family: 'Gaegu', cursive;
+  font-size: 1.1rem;
+  color: var(--accent);
+  min-width: 38px;
+  text-align: right;
+}
+
+/* ── Select ── */
+select {
+  width: 100%;
+  margin-top: 10px;
+  padding: 10px 14px;
+  border-radius: 12px;
+  border: 1px solid var(--border);
+  background: var(--surface2);
+  color: var(--text);
+  font-family: 'Noto Sans KR', sans-serif;
+  font-size: 0.85rem;
+  outline: none;
+  appearance: none;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='8' viewBox='0 0 12 8'%3E%3Cpath d='M1 1l5 5 5-5' stroke='%23A0856A' fill='none' stroke-width='1.5' stroke-linecap='round'/%3E%3C/svg%3E");
+  background-repeat: no-repeat;
+  background-position: right 14px center;
+  padding-right: 36px;
+}
+
+/* ── Note keyboard ── */
+.keyboard {
+  display: grid;
+  grid-template-columns: repeat(7, 1fr);
+  gap: 5px;
+  margin-bottom: 10px;
+}
+.key-btn {
+  padding: 10px 4px;
+  border-radius: 10px;
+  border: 1.5px solid var(--border);
+  background: var(--surface2);
+  color: var(--text);
+  font-family: 'Gaegu', cursive;
+  font-size: 0.8rem;
+  cursor: pointer;
+  text-align: center;
+  transition: all 0.12s;
+  touch-action: manipulation;
+}
+.key-btn:active { background: var(--accent); color: #1A0F0A; border-color: var(--accent); transform: scale(0.93); }
+.key-btn.sharp { background: #2A1A0E; color: var(--text2); font-size: 0.7rem; }
+.key-btn.sharp:active { background: #7B4EA0; border-color: #7B4EA0; color: white; }
+
+.octave-label {
+  font-size: 0.68rem;
+  color: var(--text2);
+  text-align: center;
+  margin-bottom: 4px;
+  margin-top: 6px;
+}
+
+/* ── Piano roll (horizontal scroll) ── */
+.roll-wrapper {
+  overflow-x: auto;
+  overflow-y: hidden;
+  border-radius: 12px;
+  border: 1px solid var(--border);
+  background: #120A05;
+  -webkit-overflow-scrolling: touch;
+  margin-bottom: 10px;
+}
+canvas#roll { display: block; touch-action: pan-x; }
+
+/* ── Note chips ── */
+.note-chips {
+  display: flex;
+  flex-wrap: nowrap;
+  gap: 6px;
+  overflow-x: auto;
+  padding: 8px 4px;
+  min-height: 44px;
+  -webkit-overflow-scrolling: touch;
+  scrollbar-width: none;
+}
+.note-chips::-webkit-scrollbar { display: none; }
+.chip {
+  flex-shrink: 0;
+  background: var(--accent);
+  color: #1A0F0A;
+  border-radius: 20px;
+  padding: 5px 12px;
+  font-family: 'Gaegu', cursive;
+  font-size: 0.9rem;
+  font-weight: 700;
+  display: flex; align-items: center; gap: 5px;
+  cursor: pointer;
+  touch-action: manipulation;
+  animation: chipIn 0.15s ease;
+}
+@keyframes chipIn { from { transform: scale(0.7); opacity: 0; } to { transform: scale(1); opacity: 1; } }
+.chip:active { opacity: 0.7; }
+.chip .x { font-size: 0.7rem; opacity: 0.7; }
+.empty-chips { font-size: 0.75rem; color: var(--text2); padding: 8px 4px; line-height: 2.2; }
+
+/* ── Quick samples ── */
+.sample-row {
+  display: flex; gap: 8px; margin-top: 10px;
+}
+.sample-btn {
+  flex: 1;
+  padding: 9px 6px;
+  border-radius: 12px;
+  border: 1px solid var(--border);
+  background: var(--surface2);
+  color: var(--text2);
+  font-family: 'Gaegu', cursive;
+  font-size: 0.85rem;
+  cursor: pointer;
+  text-align: center;
+  touch-action: manipulation;
+  transition: all 0.15s;
+}
+.sample-btn:active { background: var(--surface); color: var(--accent2); border-color: var(--accent2); }
+
+/* ── Action buttons ── */
+.action-row {
+  display: flex; gap: 8px; margin-top: 4px;
+}
+.btn {
+  flex: 1;
+  padding: 13px 10px;
+  border-radius: 14px;
+  border: none;
+  font-family: 'Gaegu', cursive;
+  font-size: 1rem;
+  font-weight: 700;
+  cursor: pointer;
+  touch-action: manipulation;
+  transition: all 0.15s;
+  letter-spacing: 0.2px;
+}
+.btn:active { transform: scale(0.96); }
+.btn-primary { background: var(--accent); color: #1A0F0A; box-shadow: 0 4px 18px var(--note-shadow); }
+.btn-preview { background: var(--surface2); color: var(--text); border: 1.5px solid var(--border); }
+.btn-clear { background: transparent; color: #CC5555; border: 1.5px solid #4A2020; font-size: 0.85rem; flex: 0 0 auto; padding: 13px 14px; }
+.btn-download { background: var(--green); color: #0A1F0A; box-shadow: 0 4px 18px rgba(123,198,126,0.35); display: none; }
+
+/* ── Status ── */
+.status {
+  border-radius: 12px;
+  padding: 10px 14px;
+  font-size: 0.82rem;
+  line-height: 1.5;
+  margin-bottom: 10px;
+  display: none;
+}
+.status.info { background: rgba(255,140,66,0.12); color: var(--accent2); border: 1px solid rgba(255,140,66,0.25); display: block; }
+.status.success { background: rgba(123,198,126,0.12); color: var(--green); border: 1px solid rgba(123,198,126,0.25); display: block; }
+.status.error { background: rgba(200,80,80,0.12); color: #FF8888; border: 1px solid rgba(200,80,80,0.25); display: block; }
+
+/* ── Progress ── */
+.progress-track {
+  height: 6px; border-radius: 10px;
+  background: var(--surface2);
+  margin-bottom: 10px;
+  overflow: hidden;
+  display: none;
+}
+.progress-track.visible { display: block; }
+.progress-fill {
+  height: 100%;
+  border-radius: 10px;
+  background: linear-gradient(90deg, var(--accent), var(--accent2));
+  width: 0%;
+  transition: width 0.3s ease;
+}
+
+/* ── Waveform ── */
+canvas#waveform {
+  width: 100%;
+  height: 52px;
+  border-radius: 10px;
+  display: none;
+  margin-bottom: 10px;
+}
+
+/* ── Bottom nav ── */
+.bottom-bar {
+  position: fixed;
+  bottom: 0; left: 0; right: 0;
+  background: linear-gradient(0deg, #1A0F0A 70%, transparent 100%);
+  padding: 10px 14px 20px;
+  display: flex; gap: 8px;
+  max-width: 480px;
+  margin: 0 auto;
+  left: 50%;
+  transform: translateX(-50%);
+  width: 100%;
+  z-index: 100;
+}
+
+/* ── Floating play preview ── */
+.fab {
+  position: fixed;
+  bottom: 88px;
+  right: 20px;
+  width: 52px; height: 52px;
+  border-radius: 50%;
+  background: var(--surface2);
+  border: 1.5px solid var(--border);
+  color: var(--text2);
+  font-size: 1.2rem;
+  display: flex; align-items: center; justify-content: center;
+  cursor: pointer;
+  box-shadow: 0 4px 20px rgba(0,0,0,0.4);
+  touch-action: manipulation;
+  z-index: 99;
+  transition: all 0.2s;
+}
+.fab:active { transform: scale(0.9); }
+
+/* ── Tip ── */
+.tip {
+  font-size: 0.7rem;
+  color: var(--text2);
+  line-height: 1.6;
+  margin-top: 6px;
+}
+
+/* ── Divider ── */
+.divider { height: 1px; background: var(--border); margin: 12px 0; opacity: 0.5; }
+
+/* animations */
+@keyframes pulse { 0%,100%{opacity:1} 50%{opacity:0.5} }
+.pulsing { animation: pulse 1s infinite; }
+</style>
+</head>
+<body>
+
+<div class="app">
+  <!-- Header -->
+  <div class="header">
+    <h1>🎵 소리 악보 메이커</h1>
+    <p>동물 소리로 노래를 만들어요 🐣🐱🐶</p>
+  </div>
+
+  <!-- Scroll area -->
+  <div class="scroll-area" id="scrollArea">
+
+    <!-- STEP 1: Upload -->
+    <div class="card">
+      <div class="card-header">
+        <div class="step-badge">1</div>
+        <div class="card-title">소리 업로드</div>
+      </div>
+
+      <div class="upload-zone" id="uploadZone" onclick="document.getElementById('fileInput').click()">
+        <div class="upload-icon" id="uploadIcon">🔊</div>
+        <div class="upload-hint">여기를 눌러 소리 파일을 선택해요<br><small style="opacity:0.6">MP3 · WAV · OGG · M4A</small></div>
+        <div class="upload-name" id="uploadName"></div>
+      </div>
+      <input type="file" id="fileInput" accept="audio/*">
+
+      <div class="slider-row" style="margin-top:14px;">
+        <span class="slider-label">🥁 빠르기</span>
+        <input type="range" id="bpmSlider" min="40" max="200" value="100">
+        <span class="slider-val" id="bpmVal">100</span>
+        <span class="slider-label" style="margin-left:-4px;">BPM</span>
+      </div>
+
+      <select id="noteDuration">
+        <option value="0.5">🎵 8분음표 — 빠르게</option>
+        <option value="1" selected>🎵 4분음표 — 보통</option>
+        <option value="2">🎵 2분음표 — 느리게</option>
+        <option value="4">🎵 온음표 — 매우 느리게</option>
+      </select>
+    </div>
+
+    <!-- STEP 2: Score -->
+    <div class="card">
+      <div class="card-header">
+        <div class="step-badge">2</div>
+        <div class="card-title">악보 그리기</div>
+      </div>
+
+      <!-- Keyboard by octave -->
+      <div class="octave-label">— 5옥타브 (높음) —</div>
+      <div class="keyboard" id="keys5"></div>
+      <div class="octave-label">— 4옥타브 (중간) —</div>
+      <div class="keyboard" id="keys4"></div>
+      <div class="octave-label">— 3옥타브 (낮음) —</div>
+      <div class="keyboard" id="keys3"></div>
+
+      <div class="divider"></div>
+
+      <!-- Piano roll -->
+      <div class="roll-wrapper">
+        <canvas id="roll"></canvas>
+      </div>
+
+      <!-- Note chips -->
+      <div class="note-chips" id="noteChips">
+        <span class="empty-chips">음표를 추가해보세요 ↑</span>
+      </div>
+
+      <!-- Samples -->
+      <div class="octave-label" style="margin-top:4px;">— 샘플 멜로디 —</div>
+      <div class="sample-row">
+        <div class="sample-btn" onclick="loadSample('twinkle')">🌟 작은별</div>
+        <div class="sample-btn" onclick="loadSample('happy')">🎂 생일축하</div>
+        <div class="sample-btn" onclick="loadSample('ode')">🎻 환희의송가</div>
+        <div class="sample-btn" onclick="clearNotes()">🗑 지우기</div>
+      </div>
+    </div>
+
+    <!-- STEP 3: Generate -->
+    <div class="card">
+      <div class="card-header">
+        <div class="step-badge">3</div>
+        <div class="card-title">생성 &amp; 다운로드</div>
+      </div>
+
+      <div class="status" id="statusEl"></div>
+      <div class="progress-track" id="progressTrack"><div class="progress-fill" id="progressFill"></div></div>
+      <canvas id="waveform"></canvas>
+
+      <div class="action-row">
+        <button class="btn btn-primary" id="generateBtn" onclick="generateAudio()">🎵 노래 만들기</button>
+        <button class="btn btn-download" id="downloadBtn" onclick="downloadAudio()">⬇ 저장</button>
+      </div>
+      <p class="tip" style="margin-top:10px;">소리 파일 업로드 + 음표가 있어야 생성돼요.<br>만든 파일은 WAV 형식으로 저장됩니다.</p>
+    </div>
+
+    <div style="height:20px;"></div>
+  </div><!-- /scroll-area -->
+</div><!-- /app -->
+
+<!-- FAB: preview -->
+<div class="fab" id="fab" onclick="previewMelody()" title="미리듣기">▶</div>
+
+<script>
+// ── Constants ─────────────────────────────────────────
+const NOTE_NAMES = ['C','C#','D','D#','E','F','F#','G','G#','A','A#','B'];
+const WHITE_KEYS = ['C','D','E','F','G','A','B'];
+const BLACK_KEYS_MAP = {'C':'C#','D':'D#','F':'F#','G':'G#','A':'A#'};
+
+function noteToMidi(name) {
+  const m = name.match(/^([A-G]#?)(\d)$/);
+  if (!m) return 60;
+  return (parseInt(m[2])+1)*12 + NOTE_NAMES.indexOf(m[1]);
+}
+function midiToFreq(m) { return 440*Math.pow(2,(m-69)/12); }
+
+// ── State ─────────────────────────────────────────────
+let audioCtx = null;
+let uploadedBuffer = null;
+let notes = [];
+let generatedBlob = null;
+
+function getCtx() {
+  if (!audioCtx) audioCtx = new (window.AudioContext||window.webkitAudioContext)();
+  return audioCtx;
+}
+
+// ── Build keyboard ─────────────────────────────────────
+[5,4,3].forEach(oct => {
+  const grid = document.getElementById('keys'+oct);
+  // Row 1: black keys (gaps for missing ones)
+  // Simpler: just show all 7 whites + 5 blacks in a grid
+  // We'll do 7 columns per octave: C D E F G A B
+  // and put sharps above
+  // Layout: two rows, col span tricks — easier: just 12 buttons in 6-col grid
+  // Actually let's do single row of natural notes + sharp row above
+  // SIMPLEST for mobile: one row of naturals, one row of sharps
+  const naturals = document.createElement('div');
+  naturals.style.cssText = 'display:grid;grid-template-columns:repeat(7,1fr);gap:5px;margin-bottom:4px;';
+  WHITE_KEYS.forEach(n => {
+    const btn = document.createElement('button');
+    btn.className = 'key-btn';
+    btn.textContent = n+oct;
+    btn.addEventListener('click', () => addNote(n+oct));
+    btn.addEventListener('touchstart', e => { e.preventDefault(); addNote(n+oct); }, {passive:false});
+    naturals.appendChild(btn);
+  });
+  const sharps = document.createElement('div');
+  sharps.style.cssText = 'display:grid;grid-template-columns:repeat(7,1fr);gap:5px;margin-bottom:2px;';
+  WHITE_KEYS.forEach(n => {
+    const btn = document.createElement('button');
+    if (BLACK_KEYS_MAP[n]) {
+      btn.className = 'key-btn sharp';
+      btn.textContent = BLACK_KEYS_MAP[n]+oct;
+      btn.addEventListener('click', () => addNote(BLACK_KEYS_MAP[n]+oct));
+      btn.addEventListener('touchstart', e => { e.preventDefault(); addNote(BLACK_KEYS_MAP[n]+oct); }, {passive:false});
+    } else {
+      btn.style.visibility = 'hidden';
+    }
+    sharps.appendChild(btn);
+  });
+  grid.appendChild(sharps);
+  grid.appendChild(naturals);
+  grid.style.display = 'block';
+});
+
+// ── Upload ─────────────────────────────────────────────
+document.getElementById('fileInput').addEventListener('change', async e => {
+  if (!e.target.files[0]) return;
+  await handleFile(e.target.files[0]);
+});
+
+async function handleFile(file) {
+  const ctx = getCtx();
+  try {
+    const ab = await file.arrayBuffer();
+    uploadedBuffer = await ctx.decodeAudioData(ab);
+    const zone = document.getElementById('uploadZone');
+    zone.classList.add('has-file');
+    document.getElementById('uploadIcon').textContent = '✅';
+    document.getElementById('uploadName').textContent = file.name;
+  } catch(e) {
+    setStatus('파일을 읽을 수 없어요: '+e.message, 'error');
+  }
+}
+
+// ── BPM ────────────────────────────────────────────────
+document.getElementById('bpmSlider').addEventListener('input', function() {
+  document.getElementById('bpmVal').textContent = this.value;
+});
+const getBPM = () => parseInt(document.getElementById('bpmSlider').value);
+const getNoteDur = () => parseFloat(document.getElementById('noteDuration').value);
+
+// ── Notes ──────────────────────────────────────────────
+function addNote(name) {
+  notes.push({ name, midi: noteToMidi(name), dur: getNoteDur() });
+  renderChips();
+  drawRoll();
+  // haptic
+  if (navigator.vibrate) navigator.vibrate(30);
+}
+function removeNote(i) { notes.splice(i,1); renderChips(); drawRoll(); }
+function clearNotes() { notes=[]; renderChips(); drawRoll(); }
+
+function renderChips() {
+  const el = document.getElementById('noteChips');
+  if (!notes.length) { el.innerHTML='<span class="empty-chips">음표를 추가해보세요 ↑</span>'; return; }
+  el.innerHTML = notes.map((n,i)=>
+    `<span class="chip" onclick="removeNote(${i})"><span>${n.name}</span><span class="x">✕</span></span>`
+  ).join('');
+  el.scrollLeft = el.scrollWidth;
+}
+
+// ── Piano roll ─────────────────────────────────────────
+const rollCanvas = document.getElementById('roll');
+const rollCtx = rollCanvas.getContext('2d');
+
+// All note rows: C3..B5
+const ROLL_NOTES = [];
+for (let oct=5;oct>=3;oct--) NOTE_NAMES.slice().reverse().forEach(n=>ROLL_NOTES.push(n+oct));
+
+const CELL_H = 14, LABEL_W = 36, CELL_W = 30;
+
+function drawRoll() {
+  const rows = ROLL_NOTES.length;
+  const cols = Math.max(20, notes.length+6);
+  rollCanvas.width = LABEL_W + cols*CELL_W;
+  rollCanvas.height = rows*CELL_H;
+
+  const ctx = rollCtx;
+  ctx.clearRect(0,0,rollCanvas.width,rollCanvas.height);
+
+  ROLL_NOTES.forEach((n,ri)=>{
+    const isSharp = n.includes('#');
+    ctx.fillStyle = isSharp ? '#1A0E07' : '#120A05';
+    ctx.fillRect(0,ri*CELL_H,rollCanvas.width,CELL_H);
+  });
+
+  // grid
+  ctx.strokeStyle = '#2A1A0E';
+  ctx.lineWidth = 0.5;
+  for(let r=0;r<=rows;r++){ctx.beginPath();ctx.moveTo(0,r*CELL_H);ctx.lineTo(rollCanvas.width,r*CELL_H);ctx.stroke();}
+  for(let c=0;c<=cols;c++){ctx.beginPath();ctx.moveTo(LABEL_W+c*CELL_W,0);ctx.lineTo(LABEL_W+c*CELL_W,rollCanvas.height);ctx.stroke();}
+
+  // beat highlights
+  for(let c=0;c<cols;c++) if(c%4===0){ctx.fillStyle='rgba(255,140,66,0.04)';ctx.fillRect(LABEL_W+c*CELL_W,0,CELL_W,rollCanvas.height);}
+
+  // labels
+  ROLL_NOTES.forEach((n,ri)=>{
+    ctx.fillStyle=n.includes('#')?'#5A3E2A':'#8B6040';
+    ctx.font=`${n.includes('#')?7:8}px sans-serif`;
+    ctx.textAlign='center';
+    ctx.fillText(n,LABEL_W/2,ri*CELL_H+CELL_H*0.72);
+  });
+
+  // notes
+  let col=0;
+  const colors=['#FF8C42','#FFB347','#FF6B8A','#7BC67E','#64B5F6','#CE93D8','#80CBC4'];
+  notes.forEach((note,ni)=>{
+    const ri=ROLL_NOTES.findIndex(n=>n===note.name);
+    if(ri<0){col+=note.dur;return;}
+    const x=LABEL_W+col*CELL_W, y=ri*CELL_H, w=note.dur*CELL_W-2, h=CELL_H-2;
+    ctx.fillStyle=colors[ni%colors.length];
+    ctx.shadowColor=colors[ni%colors.length];
+    ctx.shadowBlur=6;
+    roundRect(ctx,x+1,y+1,w,h,3); ctx.fill();
+    ctx.shadowBlur=0;
+    if(w>18){
+      ctx.fillStyle='rgba(0,0,0,0.6)';
+      ctx.font='bold 7px sans-serif';
+      ctx.textAlign='center';
+      ctx.fillText(note.name,x+w/2+1,y+CELL_H/2+2.5);
+    }
+    col+=note.dur;
+  });
+}
+
+function roundRect(ctx,x,y,w,h,r){
+  ctx.beginPath();ctx.moveTo(x+r,y);ctx.lineTo(x+w-r,y);ctx.arcTo(x+w,y,x+w,y+r,r);
+  ctx.lineTo(x+w,y+h-r);ctx.arcTo(x+w,y+h,x+w-r,y+h,r);ctx.lineTo(x+r,y+h);
+  ctx.arcTo(x,y+h,x,y+h-r,r);ctx.lineTo(x,y+r);ctx.arcTo(x,y,x+r,y,r);ctx.closePath();
+}
+
+// click roll to add/remove note
+rollCanvas.addEventListener('click', e=>{
+  const rect=rollCanvas.getBoundingClientRect();
+  const sx=rollCanvas.width/rect.width, sy=rollCanvas.height/rect.height;
+  const cx=(e.clientX-rect.left)*sx, cy=(e.clientY-rect.top)*sy;
+  if(cx<LABEL_W) return;
+  const ri=Math.floor(cy/CELL_H);
+  if(ri<0||ri>=ROLL_NOTES.length) return;
+  let col=0;
+  for(let i=0;i<notes.length;i++){
+    const nri=ROLL_NOTES.findIndex(n=>n===notes[i].name);
+    const nx=LABEL_W+col*CELL_W, nw=notes[i].dur*CELL_W;
+    if(cx>=nx&&cx<nx+nw&&ri===nri){removeNote(i);return;}
+    col+=notes[i].dur;
+  }
+  addNote(ROLL_NOTES[ri]);
+});
+
+drawRoll();
+
+// ── Samples ────────────────────────────────────────────
+const SAMPLES = {
+  twinkle: ['C4','C4','G4','G4','A4','A4','G4','F4','F4','E4','E4','D4','D4','C4'],
+  happy:   ['C4','C4','D4','C4','F4','E4','C4','C4','D4','C4','G4','F4'],
+  ode:     ['E4','E4','F4','G4','G4','F4','E4','D4','C4','C4','D4','E4','E4','D4','D4'],
+};
+function loadSample(name) {
+  const dur = getNoteDur();
+  notes = SAMPLES[name].map(n=>({name:n,midi:noteToMidi(n),dur}));
+  renderChips(); drawRoll();
+}
+
+// ── Preview ────────────────────────────────────────────
+function previewMelody() {
+  if(!notes.length){setStatus('음표를 먼저 추가해주세요!','error');return;}
+  const ctx=getCtx(); const bpm=getBPM(); const spb=60/bpm;
+  let t=ctx.currentTime+0.05;
+  const fab=document.getElementById('fab');
+  fab.textContent='♪'; fab.classList.add('pulsing');
+  let totalDur=0;
+  notes.forEach(note=>{
+    const d=note.dur*spb;
+    const osc=ctx.createOscillator(), gain=ctx.createGain();
+    osc.connect(gain); gain.connect(ctx.destination);
+    osc.frequency.value=midiToFreq(note.midi);
+    osc.type='sine';
+    gain.gain.setValueAtTime(0.25,t);
+    gain.gain.exponentialRampToValueAtTime(0.001,t+d*0.85);
+    osc.start(t); osc.stop(t+d*0.85);
+    t+=d; totalDur+=d;
+  });
+  setTimeout(()=>{fab.textContent='▶';fab.classList.remove('pulsing');},totalDur*1000+200);
+}
+
+// ── Generate ───────────────────────────────────────────
+async function generateAudio() {
+  if(!uploadedBuffer){setStatus('소리 파일을 먼저 업로드해주세요! 🔊','error');return;}
+  if(!notes.length){setStatus('음표를 먼저 추가해주세요! 🎵','error');return;}
+
+  const btn=document.getElementById('generateBtn');
+  btn.textContent='⏳ 만드는 중...'; btn.disabled=true;
+  setStatus('🎵 노래를 만드는 중이에요...','info');
+  showProgress(true,0);
+
+  const ctx=getCtx();
+  const bpm=getBPM(), spb=60/bpm;
+  const totalDur=notes.reduce((s,n)=>s+n.dur*spb,0)+0.3;
+  const sr=ctx.sampleRate;
+  const offline=new OfflineAudioContext(2,Math.ceil(totalDur*sr),sr);
+
+  const baseMidi=60;
+  let t=0;
+  const total=notes.length;
+
+  for(let i=0;i<total;i++){
+    const note=notes[i];
+    const d=note.dur*spb;
+    const ratio=midiToFreq(note.midi)/midiToFreq(baseMidi);
+    const src=offline.createBufferSource();
+    src.buffer=uploadedBuffer;
+    src.playbackRate.value=ratio;
+    src.loop=true;
+    const gain=offline.createGain();
+    gain.gain.setValueAtTime(0,t);
+    gain.gain.linearRampToValueAtTime(0.9,t+Math.min(0.04,d*0.12));
+    gain.gain.setValueAtTime(0.9,t+d*0.78);
+    gain.gain.linearRampToValueAtTime(0,t+d);
+    src.connect(gain); gain.connect(offline.destination);
+    src.start(t); src.stop(t+d);
+    t+=d;
+    showProgress(true, Math.round((i+1)/total*80));
+    await new Promise(r=>setTimeout(r,0));
+  }
+
+  showProgress(true,88);
+  const rendered=await offline.startRendering();
+  showProgress(true,95);
+  generatedBlob=bufferToWav(rendered);
+  showProgress(true,100);
+  drawWaveform(rendered);
+
+  btn.textContent='🎵 노래 만들기'; btn.disabled=false;
+  setStatus('✅ 완성됐어요! 바로 재생 중... 저장 버튼을 눌러요 🎉','success');
+  document.getElementById('downloadBtn').style.display='block';
+  document.getElementById('waveform').style.display='block';
+  playBlob(generatedBlob);
+  // scroll to bottom
+  document.getElementById('scrollArea').scrollTo({top:99999,behavior:'smooth'});
+}
+
+function downloadAudio(){
+  if(!generatedBlob)return;
+  const url=URL.createObjectURL(generatedBlob);
+  const a=document.createElement('a'); a.href=url; a.download='melody_'+Date.now()+'.wav'; a.click();
+  URL.revokeObjectURL(url);
+}
+
+function playBlob(blob){
+  const url=URL.createObjectURL(blob);
+  const audio=new Audio(url);
+  audio.play().catch(()=>{});
+}
+
+// ── WAV ────────────────────────────────────────────────
+function bufferToWav(buf){
+  const nc=buf.numberOfChannels,sr=buf.sampleRate,len=buf.length;
+  const bps=2,ba=nc*bps,br=sr*ba,ds=len*ba;
+  const ab=new ArrayBuffer(44+ds),v=new DataView(ab);
+  const ws=(o,s)=>{for(let i=0;i<s.length;i++)v.setUint8(o+i,s.charCodeAt(i));};
+  ws(0,'RIFF');v.setUint32(4,36+ds,true);ws(8,'WAVE');ws(12,'fmt ');
+  v.setUint32(16,16,true);v.setUint16(20,1,true);v.setUint16(22,nc,true);
+  v.setUint32(24,sr,true);v.setUint32(28,br,true);v.setUint16(32,ba,true);
+  v.setUint16(34,16,true);ws(36,'data');v.setUint32(40,ds,true);
+  let off=44;
+  for(let i=0;i<len;i++) for(let ch=0;ch<nc;ch++){
+    const s=Math.max(-1,Math.min(1,(ch<buf.numberOfChannels?buf.getChannelData(ch):buf.getChannelData(0))[i]));
+    v.setInt16(off,s<0?s*0x8000:s*0x7FFF,true);off+=2;
+  }
+  return new Blob([ab],{type:'audio/wav'});
+}
+
+// ── Waveform ───────────────────────────────────────────
+function drawWaveform(buf){
+  const canvas=document.getElementById('waveform');
+  canvas.width=canvas.offsetWidth*window.devicePixelRatio;
+  canvas.height=canvas.offsetHeight*window.devicePixelRatio;
+  const ctx=canvas.getContext('2d');
+  ctx.scale(window.devicePixelRatio,window.devicePixelRatio);
+  const W=canvas.offsetWidth,H=canvas.offsetHeight;
+  ctx.fillStyle='#120A05'; ctx.fillRect(0,0,W,H);
+  const data=buf.getChannelData(0);
+  const step=Math.floor(data.length/W);
+  const mid=H/2;
+  const grad=ctx.createLinearGradient(0,0,W,0);
+  grad.addColorStop(0,'#FF8C42'); grad.addColorStop(0.5,'#FFB347'); grad.addColorStop(1,'#7BC67E');
+  ctx.beginPath(); ctx.strokeStyle=grad; ctx.lineWidth=1.5;
+  for(let x=0;x<W;x++){
+    const s=data[x*step]||0;
+    x===0?ctx.moveTo(x,mid+s*mid*0.85):ctx.lineTo(x,mid+s*mid*0.85);
+  }
+  ctx.stroke();
+}
+
+// ── Status & Progress ──────────────────────────────────
+function setStatus(msg,type){
+  const el=document.getElementById('statusEl');
+  el.textContent=msg; el.className='status '+type;
+}
+function showProgress(show,val){
+  const track=document.getElementById('progressTrack');
+  const fill=document.getElementById('progressFill');
+  track.className='progress-track'+(show?' visible':'');
+  if(val!==undefined) fill.style.width=val+'%';
+}
+</script>
+</body>
+</html>
